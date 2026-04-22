@@ -1,0 +1,86 @@
+﻿<!--
+修改處 1：完成 cancelItem(id) 函式
+修改處 2：呼叫 POST /api/Remittance/{id}/cancel
+修改處 3：失敗時顯示後端訊息
+修改處 4：成功後把前端對應資料的 status 更新成 9
+修改目的：讓前端真的能操作取消流程，而不是只有假按鈕
+-->
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>整批匯款管理系統</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 p-8">
+    <div id="app" class="p-8 max-w-3xl mx-auto">
+        <h1 class="text-2xl font-bold mb-4">匯款明細清單</h1>
+
+        <div v-for="item in remittances" :key="item.id" class="border p-4 mb-2 flex justify-between items-center rounded bg-white shadow-sm">
+            <div>
+                <p class="font-bold">{{ item.accountName }}</p>
+                <p class="text-gray-500">金額: ${{ item.amount }} | 狀態: <span class="text-blue-600">{{ getStatusText(item.status) }}</span></p>
+            </div>
+            <button @click="cancelItem(item.id)"
+                    :disabled="item.status !== 0"
+                    class="px-4 py-2 bg-red-500 text-white rounded disabled:bg-gray-300">
+                取消交易
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref } = Vue;
+        createApp({
+            setup() {
+                // 已提供靜態資料，不需寫 GET API
+                const remittances = ref([
+                    { id: 1, accountName: "測試企業A", amount: 50000, status: 0 },
+                    { id: 2, accountName: "測試企業B", amount: 12000, status: 1 }, // 不可取消
+                    { id: 3, accountName: "測試企業C", amount: 30000, status: 0 }
+                ]);
+
+                const getStatusText = (status) => {
+                    const map = { 0: '待覆核', 1: '交易中', 2: '已完成', 9: '已取消' };
+                    return map[status] || '未知狀態';
+                };
+
+                const cancelItem = async (id) => {
+                    try {
+                        // 【修改1】呼叫後端取消 API
+                        const response = await fetch(`/api/Remittance/${id}/cancel`, {
+                            method: "POST"
+                        });
+
+                        // 【修改2】讀取後端回傳訊息
+                        const result = await response.json();
+
+                        // 【修改3】如果後端不是 200，顯示失敗訊息
+                        if (!response.ok) {
+                            alert(result.message || "取消失敗");
+                            return;
+                        }
+
+                        // 【修改4】成功後，前端同步把該筆狀態改成 9（已取消）
+                        const target = remittances.value.find(x => x.id === id);
+                        if (target) {
+                            target.status = 9;
+                        }
+
+                        // 【修改5】提示成功訊息
+                        alert(result.message || "取消成功");
+                    } catch (error) {
+                        // 【修改6】處理 API 或網路錯誤
+                        console.error(error);
+                        alert("系統發生錯誤，請稍後再試。");
+                    }
+                };
+
+                return { remittances, getStatusText, cancelItem };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
